@@ -962,6 +962,7 @@ export const incidents = pgTable("incidents", {
   attackDays: text("attack_days").array().notNull().default([]),
   attackEvents: integer("attack_events").notNull().default(0),
   attackTypes: text("attack_types").array().notNull().default([]),
+  signalIds: text("signal_ids").array().notNull().default([]),
   note: text("note"),
   statusChangedBy: uuid("status_changed_by"),
   createdAt: ts("created_at").notNull().defaultNow(),

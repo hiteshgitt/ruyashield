@@ -71,6 +71,30 @@ run("incidents (database)", () => {
     expect(rows[0].resolvedAt).not.toBeNull();
   });
 
+  it("opens a high incident for a suspicious WordPress login on a verified host, and does not auto-resolve it", async () => {
+    const { ctx, asset, pro } = await fixture();
+    const host = asset.host;
+    await db.execute(sql`INSERT INTO webmonitor_login_signals (host, id, at, kind, title, ip) VALUES (${host}, ${`s-${randomUUID().slice(0, 8)}`}, now(), 'suspicious_login', 'Suspicious login: admin signed in from 203.0.113.9 after 7 failed attempts', '203.0.113.9')`);
+    await db.execute(sql`INSERT INTO webmonitor_login_days (host, day, failed) VALUES (${`www.${host}`}, current_date, 60)`);
+    const list = await listIncidents(pro);
+    expect(list).toHaveLength(1);
+    expect(list[0].severity).toBe("high");
+    expect(list[0].title).toContain("Suspicious login");
+    expect(list[0].attackEvents).toBe(60);
+    const detail = await getIncident(pro, list[0].id);
+    expect(detail.summary[0]).toContain("WordPress reported");
+    expect(detail.timeline.some((t) => t.text.startsWith("WordPress: Suspicious login"))).toBe(true);
+    await withOrg(ctx.org.id, (tx) => correlate(tx, ctx.org.id, new Date(Date.now() + 10 * 86_400_000)));
+    const rows = await withOrg(ctx.org.id, (tx) => tx.select().from(incidents).where(eq(incidents.id, list[0].id)));
+    expect(rows[0].status).toBe("open"); // a person must close it
+  });
+
+  it("ignores login signals for hosts the organization has not verified", async () => {
+    const { pro } = await fixture();
+    await db.execute(sql`INSERT INTO webmonitor_login_signals (host, id, at, kind, title) VALUES (${`other-${randomUUID().slice(0, 8)}.example.com`}, 'x1', now(), 'admin_change', 'New administrator')`);
+    expect(await listIncidents(pro)).toHaveLength(0);
+  });
+
   it("does not open an incident for a single medium finding", async () => {
     const { ctx, asset } = await fixture();
     await scan(ctx, asset.id, { status: "ok", evidence: {}, findings: [{ issueKey: "missing_nosniff", title: "No nosniff", severity: "medium", location: `https://${asset.host}/`, evidence: {}, remediation: "x" }] });
