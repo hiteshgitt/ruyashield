@@ -38,6 +38,7 @@ export async function AppChrome() {
       { href: "/assets", label: "Assets", icon: "assets" as const },
       { href: "/assessments", label: "Assessments", icon: "assessments" as const },
       ...(can("finding.view") ? [{ href: "/findings", label: "Findings", icon: "findings" as const }] : []),
+      ...(can("dashboard.view") ? [{ href: "/incidents", label: "Incidents", icon: "findings" as const }] : []),
       ...(can("dashboard.view") ? [{ href: "/attacks", label: "Attacks", icon: "radar" as const }] : []),
       ...(can("remediation.request_approval") || can("approval.decide") ? [{ href: "/approvals", label: "Approvals", icon: "approvals" as const }] : []),
       ...(can("report.generate") ? [{ href: "/reports", label: "Reports", icon: "reports" as const }] : []),
@@ -55,7 +56,7 @@ export async function AppChrome() {
   ].filter((g) => g.items.length > 0) : [];
 
   // Free organizations: mark the sections that are Pro-only.
-  const PRO_HREFS = new Set(["/attacks", "/approvals", "/reports", "/settings/integrations"]);
+  const PRO_HREFS = new Set(["/incidents", "/attacks", "/approvals", "/reports", "/settings/integrations"]);
   if (c.ctx && c.ctx.org.plan !== "pro") {
     for (const g of groups) for (const it of g.items) if (PRO_HREFS.has(it.href)) Object.assign(it, { pro: true });
   }

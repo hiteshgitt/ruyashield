@@ -11,6 +11,7 @@ import * as assetSvc from "@/server/assets/assets";
 import * as suggestionSvc from "@/server/assets/suggestions";
 import * as assessmentSvc from "@/server/assessments/assessments";
 import * as findingSvc from "@/server/findings/findings";
+import * as incidentSvc from "@/server/incidents/incidents";
 import { requestVerification } from "@/server/verification/verification";
 import * as aiSvc from "@/server/ai/gateway";
 import * as planSvc from "@/server/remediation/plans";
@@ -700,6 +701,14 @@ export async function disableAttackSourceAction(_: ActionState, f: FormData): Pr
   return run(async () => {
     await attackSvc.disableSource(await requireOrgContext(), str(f, "sourceId"));
     return { ok: "Source disabled. Its stored credential no longer works; events already recorded stay until the 90-day purge.", tone: "warn" };
+  });
+}
+
+export async function setIncidentStatusAction(_: ActionState, f: FormData): Promise<ActionState> {
+  return run(async () => {
+    await incidentSvc.setIncidentStatus(await requireOrgContext(), str(f, "incidentId"), str(f, "status") as "open" | "investigating" | "resolved", str(f, "note") || null);
+    revalidatePath("/incidents");
+    return { ok: "Incident updated." };
   });
 }
 

@@ -17,7 +17,8 @@ import { crawlSite, PAGE_BYTES, type Candidate } from "./reflect";
  * second, at most 4 KB read per test response. Fails closed when the site cannot be read or most requests fail.
  */
 
-export const MAX_PARAMS = 20;
+export const MAX_PARAMS = 12;
+const MAX_PAGES = 20;
 const TEST_BYTES = 4096;
 const GAP_MS = 200;
 
@@ -48,7 +49,7 @@ export function createInjectAdapter(fetch: Fetch = defaultFetch): CheckAdapter {
       const out: FindingCandidate[] = [];
       const loc = (c: Candidate) => `${c.url.origin}${c.url.pathname}?${c.param}=`.slice(0, 300);
       try {
-        const crawl = await crawlSite(home, (u) => get(u, PAGE_BYTES));
+        const crawl = await crawlSite(home, (u) => get(u, PAGE_BYTES), MAX_PAGES);
         if (crawl.homeFailed) return { status: "error", reason: `http_${crawl.homeFailed}`, evidence: { crawled: crawl.crawled } };
         const params = [...crawl.candidates.values()].slice(0, MAX_PARAMS);
         for (const c of params) {

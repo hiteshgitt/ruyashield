@@ -67,12 +67,12 @@ export function redirectsToProbe(r: FetchResult): boolean {
 }
 
 /** Same-host crawl, at most MAX_PAGES pages and two levels deep. homeFailed is the home page's 429/5xx status, if any. */
-export async function crawlSite(home: URL, get: (url: string) => Promise<FetchResult>): Promise<{ crawled: number; homeFailed: number | null; candidates: Map<string, Candidate> }> {
+export async function crawlSite(home: URL, get: (url: string) => Promise<FetchResult>, maxPages = MAX_PAGES): Promise<{ crawled: number; homeFailed: number | null; candidates: Map<string, Candidate> }> {
   const queue: { url: URL; depth: number }[] = [{ url: home, depth: 0 }];
   const seenPages = new Set<string>();
   const candidates = new Map<string, Candidate>();
   let crawled = 0;
-  while (queue.length && crawled < MAX_PAGES) {
+  while (queue.length && crawled < maxPages) {
     const { url, depth } = queue.shift()!;
     const key = url.origin + url.pathname + url.search;
     if (seenPages.has(key)) continue;
