@@ -48,6 +48,15 @@ as_ruya env HOME=$BASE npm ci --include=dev --no-audit --no-fund --loglevel=erro
 as_ruya env HOME=$BASE NEXT_TELEMETRY_DISABLED=1 node node_modules/next/dist/bin/next build > "$STAGE/build.log" 2>&1 \
   || { tail -40 "$STAGE/build.log"; echo "Build failed; the live site was not touched." >&2; exit 1; }
 
+echo "==> Browser for rendered accessibility checks (once; a failure only disables those checks)"
+if [ ! -f $BASE/.a11y-deps-ok ]; then
+  (cd "$STAGE" && node node_modules/playwright-core/cli.js install-deps chromium-headless-shell >/dev/null 2>&1 && touch $BASE/.a11y-deps-ok) \
+    || echo "    warning: could not install Chromium's system libraries" >&2
+fi
+install -d -o ruya -g ruya $BASE/ms-playwright
+as_ruya env HOME=$BASE PLAYWRIGHT_BROWSERS_PATH=$BASE/ms-playwright node node_modules/playwright-core/cli.js install chromium-headless-shell >/dev/null 2>&1 \
+  || echo "    warning: could not download Chromium" >&2
+
 echo "==> Backing up the database"
 install -d -o ruya -g ruya -m 750 $BASE/backups
 DUMP=$BASE/backups/ruyashield-$(date -u +%Y%m%dT%H%M%SZ)-before-$SHA.dump

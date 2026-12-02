@@ -17,6 +17,7 @@
     "referral:funnel": "set -a; [ ! -f .env.local ] || . ./.env.local; set +a; tsx scripts/referral-funnel.mts"
   },
   "dependencies": {
+    "axe-core": "^4.11.0",
     "drizzle-orm": "^0.45.4",
     "gsap": "3.13.0",
     "maxmind": "5.0.7",
@@ -24,6 +25,7 @@
     "nodemailer": "^10.3.1",
     "openid-client": "^6.8.8",
     "pg": "^8.23.1",
+    "playwright-core": "^1.57.0",
     "qrcode": "1.5.4",
     "react": "19.3.0",
     "react-dom": "19.3.0",
