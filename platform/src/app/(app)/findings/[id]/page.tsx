@@ -1,4 +1,5 @@
 import { findingCvss } from "@/server/assessments/ratings";
+import { owaspOf } from "@/server/assessments/owasp";
 import { randomUUID } from "node:crypto";
 import { Suspense } from "react";
 import Link from "next/link";
@@ -115,6 +116,7 @@ async function Finding({ params }: { params: PageProps<"/findings/[id]">["params
             <div>Severity <b>{priority.inputs.severity}</b> × confidence <b>{priority.inputs.confidence}</b> × asset criticality <b>{priority.inputs.criticality}</b>{priority.criticalityDefault && <span className="muted"> (not set — medium assumed)</span>}</div>
             <div className="muted">Formula {priority.version}. {can.editAsset && <Link href={`/assets/${a.id}`}>Set asset criticality</Link>}</div>
             {f.severityReason && <div>Analyst override by {who(f.severitySetBy)}: “{f.severityReason}” (source said {f.sourceSeverity} / {f.sourceConfidence})</div>}
+            {(() => { const o = owaspOf(f.checkKey, f.issueKey); return <div>OWASP Top 10:2025 <b>{o.id}</b> {o.name}</div>; })()}
             {(() => { const c = findingCvss(f); return <div>CVSS {c.score != null && <b>{c.score.toFixed(1)} </b>}<code>{c.vector}</code> <span className="muted">{c.source === "advisory" ? "(from the advisory)" : "(rated by RuyaShield for this finding type)"}</span></div>; })()}
           </section>
           <section className="card stack small">

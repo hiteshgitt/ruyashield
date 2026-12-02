@@ -1,4 +1,5 @@
 import { findingCvss } from "../assessments/ratings";
+import { owaspOf } from "../assessments/owasp";
 import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
 import { withOrg } from "../db/client";
 import { assessments, assets, auditEvents, codeChanges, findings, remediationPlans, type AssessmentStatus, type Severity } from "../db/schema";
@@ -27,7 +28,7 @@ export type HostPosture =
   | {
     host: string; tracked: true;
     asset: { id: string; name: string; status: string; verifiedAt: Date | null };
-    findings: { open: Record<Severity, number>; openTotal: number; top: { title: string; severity: Severity; cvss: { score: number | null; vector: string; source: "advisory" | "rated" } }[] } | null;
+    findings: { open: Record<Severity, number>; openTotal: number; top: { title: string; severity: Severity; cvss: { score: number | null; vector: string; source: "advisory" | "rated" }; owasp: { id: string; name: string } }[] } | null;
     lastAssessment: { status: AssessmentStatus; finishedAt: Date | null; complete: boolean | null } | null;
     changes: SiteChange[];
     link: string;
@@ -115,7 +116,7 @@ export async function hostPosture(c: Ctx, hosts: string[], now = new Date()): Pr
           f = {
             open, openTotal: Object.values(open).reduce((x, y) => x + y, 0),
             top: top.rows.filter((r) => r.asset_id === a.id)
-              .map((r) => ({ title: r.title, severity: r.severity, cvss: findingCvss({ cvssVector: r.cvss_vector, checkKey: r.check_key, issueKey: r.issue_key, severity: r.severity }) }))
+              .map((r) => ({ title: r.title, severity: r.severity, cvss: findingCvss({ cvssVector: r.cvss_vector, checkKey: r.check_key, issueKey: r.issue_key, severity: r.severity }), owasp: owaspOf(r.check_key, r.issue_key) }))
               .sort((x, y) => SEVERITIES.indexOf(x.severity) - SEVERITIES.indexOf(y.severity)),
           };
         }

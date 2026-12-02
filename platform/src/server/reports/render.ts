@@ -129,7 +129,7 @@ export function reportBlocks(s: SecuritySummary, detail: ReportDetail, o: Resolv
     B.push({ t: "h1", text: "Open findings" });
     B.push({ t: "p", text: `${detail.findingsTotal} open finding${detail.findingsTotal === 1 ? "" : "s"} of ${o.minSeverity} severity or higher, highest priority first${detail.findingsTotal > detail.findings.length ? `; the first ${detail.findings.length} are listed` : ""}.`, muted: true });
     for (const f of detail.findings) {
-      B.push({ t: "finding", severity: f.severity, title: f.title, meta: `${f.host} - ${f.location} - ${words(f.status)}${f.cvss?.score != null ? ` - CVSS ${f.cvss.score.toFixed(1)}${f.cvss.source === "rated" ? " (rated)" : ""}` : ""} - first seen ${day(f.firstSeen)}${f.dueAt ? ` - due ${day(f.dueAt)}` : ""}`, body: f.remediation ? `Fix: ${f.remediation}` : undefined });
+      B.push({ t: "finding", severity: f.severity, title: f.title, meta: `${f.host} - ${f.location} - ${words(f.status)} - OWASP ${f.owasp}${f.cvss?.score != null ? ` - CVSS ${f.cvss.score.toFixed(1)}${f.cvss.source === "rated" ? " (rated)" : ""}` : ""} - first seen ${day(f.firstSeen)}${f.dueAt ? ` - due ${day(f.dueAt)}` : ""}`, body: f.remediation ? `Fix: ${f.remediation}` : undefined });
     }
     if (!detail.findings.length) B.push({ t: "p", text: "None at this severity in the assessed scope.", muted: true });
   }
