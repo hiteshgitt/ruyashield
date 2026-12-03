@@ -25,7 +25,9 @@ export async function handleA11yScan(h: { timestamp?: string | null; signature?:
     return { status: 200, body: { results } };
   } catch (e) {
     const code = e instanceof Error && ["busy", "timeout"].includes(e.message) ? e.message : "scan_failed";
-    return { status: code === "busy" ? 429 : 502, body: { error: { code } } };
+    // The first line of the error (e.g. "Executable doesn't exist at …") tells the customer why the browser check did not run.
+    const detail = e instanceof Error ? e.message.split("\n")[0].replace(/\/srv\/[^\s]*/g, "…").slice(0, 160) : null;
+    return { status: code === "busy" ? 429 : 502, body: { error: { code, detail } } };
   } finally {
     clearTimeout(timer);
   }
