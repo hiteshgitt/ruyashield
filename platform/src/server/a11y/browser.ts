@@ -18,6 +18,8 @@ export interface PageResult {
   url: string;
   error?: string;
   contrast?: { failures: number; examples: string[] };
+  /** Every WCAG 2.0/2.1 A and AA axe-core rule that failed (contrast included above as well). */
+  axe?: { id: string; impact: string | null; help: string; wcag: string[]; nodes: number; examples: string[] }[];
   reflow?: { ok: boolean; overflowPx: number };
   focus?: { checked: number; missing: number; examples: string[] };
   keyboard?: { trap: boolean; reached: number; focusable: number };
@@ -52,10 +54,10 @@ async function guard(page: Page) {
 }
 
 // In-page code is passed as strings so bundlers cannot add helpers (e.g. __name) that do not exist in the page.
-const CONTRAST_JS = `(async () => {
-  const res = await window.axe.run(document, { runOnly: { type: "rule", values: ["color-contrast"] }, resultTypes: ["violations"] });
-  const nodes = res.violations.flatMap((v) => v.nodes);
-  return { failures: nodes.length, examples: nodes.slice(0, 3).map((n) => (n.target.join(" ") + ": " + (n.failureSummary || "").split("\\n").slice(-1)[0]).slice(0, 160)) };
+const AXE_JS = `(async () => {
+  const res = await window.axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] }, resultTypes: ["violations"] });
+  const ex = (n) => (n.target.join(" ") + ": " + (n.failureSummary || "").split("\\n").slice(-1)[0]).slice(0, 160);
+  return res.violations.map((v) => ({ id: v.id, impact: v.impact || null, help: v.help, wcag: v.tags.filter((t) => /^wcag\\d{3,4}$/.test(t)), nodes: v.nodes.length, examples: v.nodes.slice(0, 3).map(ex) }));
 })()`;
 const FOCUSABLE_JS = `[...document.querySelectorAll("a[href], button, input:not([type=hidden]), select, textarea, [tabindex]:not([tabindex='-1'])")]
   .filter((el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && !el.hasAttribute("disabled"); }).length`;
@@ -74,9 +76,11 @@ const ACTIVE_JS = `(() => {
 })()`;
 const OVERFLOW_JS = "Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth)";
 
-async function contrast(page: Page) {
+async function axeRun(page: Page) {
   await page.addScriptTag({ content: axe() });
-  return (await page.evaluate(CONTRAST_JS)) as { failures: number; examples: string[] };
+  const violations = (await page.evaluate(AXE_JS)) as NonNullable<PageResult["axe"]>;
+  const c = violations.find((v) => v.id === "color-contrast");
+  return { axe: violations, contrast: { failures: c?.nodes ?? 0, examples: c?.examples ?? [] } };
 }
 
 async function focusWalk(page: Page) {
@@ -107,7 +111,7 @@ async function scanOne(browser: Browser, url: string): Promise<PageResult> {
     const resp = await page.goto(url, { waitUntil: "load", timeout: 25_000 });
     if (!resp || resp.status() >= 400) return { url, error: `HTTP ${resp?.status() ?? "no response"}` };
     await page.waitForTimeout(800);
-    const result: PageResult = { url: page.url(), contrast: await contrast(page) };
+    const result: PageResult = { url: page.url(), ...(await axeRun(page)) };
     Object.assign(result, await focusWalk(page));
     await page.setViewportSize({ width: 320, height: 800 });
     await page.waitForTimeout(500);
