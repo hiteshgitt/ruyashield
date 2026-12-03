@@ -130,7 +130,7 @@ export async function renderedA11yScan(urls: string[]): Promise<PageResult[]> {
     for (const u of urls) await resolvePublic(new URL(u).hostname);
     // The deploy script installs the browser here; the service's own HOME may differ.
     if (!process.env.PLAYWRIGHT_BROWSERS_PATH && existsSync("/srv/ruyashield/ms-playwright")) process.env.PLAYWRIGHT_BROWSERS_PATH = "/srv/ruyashield/ms-playwright";
-    browser = await chromium.launch({ executablePath: executablePath(), headless: true });
+    browser = await chromium.launch({ executablePath: executablePath(), headless: true, args: ["--disable-dev-shm-usage", "--disable-gpu"] });
     const out: PageResult[] = [];
     for (const u of urls.slice(0, 2)) out.push(await scanOne(browser, u));
     return out;

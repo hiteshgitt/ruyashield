@@ -11,6 +11,7 @@ import { log } from "../src/server/log";
 import { pollAttackSources } from "../src/server/attacks/attacks";
 import { geoip } from "../src/server/attacks/geoip";
 import { sweepOrgPlans } from "../src/server/plans/lifecycle";
+import { runA11yJobs } from "../src/server/a11y/endpoint";
 
 const POLL_MS = 2000, SCHEDULE_MS = 60_000, SWEEP_MS = 15_000, RETENTION_MS = 24 * 3_600_000, PLANS_MS = 5 * 60_000;
 let stopping = false;
@@ -60,7 +61,9 @@ while (!stopping) {
       if (stuck) log.info("worker.swept_sandbox_runs", { count: stuck });
     }
     const n = await runOnce();
-    if (n) continue;
+    // Rendered accessibility scans for WebMonitor (one at a time; a browser crash cannot touch the website).
+    const a11y = await runA11yJobs().catch((e) => { log.error("worker.a11y_error", { error: e instanceof Error ? e.message : String(e) }); return 0; });
+    if (n || a11y) continue;
   } catch (e) {
     log.error("worker.loop_error", { error: e instanceof Error ? e.message : String(e) });
   }
