@@ -103,6 +103,9 @@ async function axeRun(page: Page) {
 }
 
 async function focusWalk(page: Page) {
+  // Themes often fade focus styles in (transition: border-color .2s). Reading the style mid-transition would report
+  // a visible focus as missing, so transitions and animations are switched off for this check.
+  await page.addStyleTag({ content: "*, *::before, *::after { transition: none !important; animation: none !important; }" });
   const focusable = (await page.evaluate(FOCUSABLE_JS)) as number;
   const seen = new Set<string>();
   let missing = 0; let checked = 0; let same = 0; let last = ""; let trap = false;
