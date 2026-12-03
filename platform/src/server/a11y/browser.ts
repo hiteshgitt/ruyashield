@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, type Dirent } from "node:fs";
 import { join } from "node:path";
 import { createRequire } from "node:module";
 import { chromium, type Browser, type Page } from "playwright-core";
@@ -32,7 +32,26 @@ function axe(): string {
   axeSource = readFileSync(existsSync(local) ? local : createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
   return axeSource;
 }
-const executablePath = () => process.env.A11Y_CHROMIUM_PATH || undefined;
+const BROWSERS_DIR = "/srv/ruyashield/ms-playwright";
+/**
+ * The browser to launch: A11Y_CHROMIUM_PATH, else the headless shell the deploy installed under BROWSERS_DIR (found by
+ * name, so x64 and arm64 layouts both work), else Playwright's default. Playwright reads PLAYWRIGHT_BROWSERS_PATH when
+ * it is first imported, so setting it later has no effect: the exact executable is passed instead.
+ */
+export function findExecutable(root = process.env.PLAYWRIGHT_BROWSERS_PATH || BROWSERS_DIR): string | undefined {
+  if (process.env.A11Y_CHROMIUM_PATH) return process.env.A11Y_CHROMIUM_PATH;
+  const walk = (dir: string, depth: number): string | undefined => {
+    let entries: Dirent[];
+    try { entries = readdirSync(dir, { withFileTypes: true }); } catch { return undefined; }
+    for (const e of entries) {
+      const full = join(dir, e.name);
+      if (e.isFile() && /^(headless_shell|chrome-headless-shell)$/.test(e.name)) return full;
+      if (e.isDirectory() && depth > 0 && (depth < 3 || e.name.startsWith("chromium_headless_shell"))) { const f = walk(full, depth - 1); if (f) return f; }
+    }
+    return undefined;
+  };
+  return walk(root, 3);
+}
 let busy = false;
 export const isBusy = () => busy;
 
@@ -132,9 +151,7 @@ export async function renderedA11yScan(urls: string[]): Promise<PageResult[]> {
   let browser: Browser | null = null;
   try {
     for (const u of urls) await resolvePublic(new URL(u).hostname);
-    // The deploy script installs the browser here; the service's own HOME may differ.
-    if (!process.env.PLAYWRIGHT_BROWSERS_PATH && existsSync("/srv/ruyashield/ms-playwright")) process.env.PLAYWRIGHT_BROWSERS_PATH = "/srv/ruyashield/ms-playwright";
-    browser = await chromium.launch({ executablePath: executablePath(), headless: true, args: ["--disable-dev-shm-usage", "--disable-gpu"] });
+    browser = await chromium.launch({ executablePath: findExecutable(), headless: true, args: ["--disable-dev-shm-usage", "--disable-gpu"] });
     const out: PageResult[] = [];
     for (const u of urls.slice(0, 2)) out.push(await scanOne(browser, u));
     return out;
