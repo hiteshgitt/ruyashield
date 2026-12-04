@@ -1,4 +1,5 @@
 import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
+import { playbookFor } from "./playbook";
 import { withOrg, type Tx } from "../db/client";
 import { assets, attackEvents, findings, incidents, type IncidentStatus, type Severity } from "../db/schema";
 import { audit } from "../audit/audit";
@@ -156,7 +157,7 @@ export async function getIncident(c: Ctx, id: string) {
     const bare = row.host.replace(/^www\./, "");
     const sigRows = sigIds.length ? (await tx.execute<{ at: Date; title: string; kind: string }>(sql`
       SELECT at, title, kind FROM webmonitor_login_signals WHERE host IN (${bare}, ${`www.${bare}`}) AND id IN (${sql.join(sigIds.map((x) => sql`${x}`), sql`, `)}) ORDER BY at`)).rows : [];
-    const list = fs.map((f) => ({ id: f.id, title: f.title, severity: f.severity, status: f.status, firstSeen: f.firstSeen, open: (OPEN_STATUSES as readonly string[]).includes(f.status), cvss: findingCvss(f), owasp: owaspOf(f.checkKey, f.issueKey), remediation: f.remediation }))
+    const list = fs.map((f) => ({ id: f.id, title: f.title, severity: f.severity, status: f.status, firstSeen: f.firstSeen, open: (OPEN_STATUSES as readonly string[]).includes(f.status), cvss: findingCvss(f), owasp: owaspOf(f.checkKey, f.issueKey), remediation: f.remediation, checkKey: f.checkKey, issueKey: f.issueKey }))
       .sort((a, b) => RANK[b.severity] - RANK[a.severity]);
     const timeline: TimelineEntry[] = [
       { at: row.i.openedAt, kind: "opened" as const, text: "Incident opened" },
@@ -168,7 +169,8 @@ export async function getIncident(c: Ctx, id: string) {
     ].sort((a, b) => a.at.getTime() - b.at.getTime());
     const summary = summaryOf(row.host, list, row.i.attackEvents, row.i.attackTypes);
     if (sigRows.length) summary.unshift(`WordPress reported: ${sigRows.map((s) => s.title).slice(0, 3).join("; ")}. Check the account and the site's administrators, then mark this incident resolved yourself.`);
-    return { incident: { ...row.i, host: row.host }, findings: list, timeline, summary };
+    const playbook = playbookFor({ signalKinds: sigRows.map((s) => s.kind), loginSpike: row.i.signalIds.some((x) => x.startsWith("login:")), attackEvents: row.i.attackEvents, attackTypes: row.i.attackTypes, findings: list });
+    return { incident: { ...row.i, host: row.host }, findings: list, timeline, summary, playbook };
   });
 }
 

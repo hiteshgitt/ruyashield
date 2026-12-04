@@ -20,7 +20,7 @@ async function Incident({ params }: Params) {
   const c = await pageOrg(`/incidents/${id}`);
   let data;
   try { data = await getIncident(c, id); } catch (e) { if (isAppError(e) && e.status < 500) return <div className="notice bad">{messageFor(e.code, e.message)}</div>; throw e; }
-  const { incident: i, findings, timeline, summary } = data;
+  const { incident: i, findings, timeline, summary, playbook } = data;
   return (
     <>
       <PageHeader title={i.title} lead={`${i.host} · opened ${fmt(i.openedAt)}`} />
@@ -33,6 +33,19 @@ async function Incident({ params }: Params) {
         <h3 className="card-label">Summary</h3>
         <ul className="stack small">{summary.map((s) => <li key={s}>{s}</li>)}</ul>
         <p className="muted small">Built from the incident data. For an AI explanation of a finding, open it and choose Explain.</p>
+      </section>
+
+      <section className="card stack" aria-labelledby="todo-h">
+        <h3 className="card-label" id="todo-h">What to do</h3>
+        <ol className="stack">
+          {playbook.map((p) => (
+            <li key={p.id} className="stack">
+              <strong>{p.title}</strong>{p.urgent && <> <span className="badge bad">do this first</span></>}
+              <ul className="stack small">{p.steps.map((s) => <li key={s}>{s}</li>)}</ul>
+            </li>
+          ))}
+        </ol>
+        <p className="muted small">Standard response steps chosen from what this incident contains. Each finding&apos;s page has its exact fix.</p>
       </section>
 
       <section className="card stack">
